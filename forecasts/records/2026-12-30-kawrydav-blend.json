@@ -1,0 +1,46 @@
+{
+ "forecast": "2026-12-30-kawrydav-blend.csv",
+ "note": "The forecast sent to the hub was made shortly before this repo existed, with the research version of the same model. The code recorded here gives the same numbers except in the last decimal: 99 of 4416 values differ, by at most 0.0007 (fingerprint d0fea62df6d260eff62d8625c994816dffe1c7785ca73cd3fb2c5fe645251aa1).",
+ "forecast_fingerprint": "90c32dd448667c78b21cbf9658e1ab686bc6353f0de5c4260c40d37e82343b6d",
+ "made": "2026-12-29 23:07 UTC",
+ "made_on": "own computer",
+ "code": {
+  "commit": "b4593514fc5bc93fca47a5aff7fe12d0ae951bff",
+  "changed_since_commit": [],
+  "fingerprint": "99af4f3a618103b31b95f4f25e233975a9db394863704b15a169160d2dc61f86"
+ },
+ "software": {
+  "python": "3.12.10",
+  "system": "Windows AMD64",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "pyarrow": "27.0.0",
+  "scipy": "1.18.1",
+  "lightgbm": "4.7.0",
+  "torch": "2.16.0+cpu"
+ },
+ "inputs": {
+  "rounds.csv": "ebc387cd27cdb9652d2ca245cd7ea80755f32232834fbe64541f616e217e979d",
+  "ERVISS/2024-10-11-ARI_incidence.csv": "b339bc4fd7b2e2a0923fbccba87ddaaa9c3426a5f830bf301ae30d392ec5aef0",
+  "ERVISS/2024-10-11-ILI_incidence.csv": "9db85c4a790951272fc04d44dbb81117751746dd336a3634fa392c1f1f509caa",
+  "ERVISS/2026-12-25-ARI_incidence.csv": "499df081285de4d33d0d01d5f23e98e2d4209438e21c37ce2ea7a8e8c8a2b2be",
+  "ERVISS/2026-12-25-ILI_incidence.csv": "7bccc36c7ad487a002598df7c34b1100fa682f10eb66e91d2466b202cfcca0a9",
+  "FluID/2024-10-18-ARI_incidence.csv": "ecfec0618dd1786cd371949ff5095fe9b23c62aea6c8a8177e020e04b8cfe6fb",
+  "FluID/2024-10-18-ILI_incidence.csv": "c434f2f7b8b5d3892e2a58175f6f66951a8419ace31f8d1f60ff7d1210d35829",
+  "FluID/2026-12-18-ARI_incidence.csv": "4962be3338d10367b4204b0285d61878da1de7c19b4afaf9f19cbc5920bc7229",
+  "FluID/2026-12-18-ILI_incidence.csv": "43a6c0df33bbcfc8b44526c2d825428a3937cc1bd363e6430b4a4ac0267ec7d8"
+ },
+ "settings": {
+  "submission": {
+   "team": "kawrydav",
+   "model": "blend",
+   "fork": "kawrydav/RespiCast-SyndromicIndicators"
+  },
+  "network": {
+   "starts": 8
+  }
+ },
+ "printed": [
+  "Neural network used (8 random starts)"
+ ]
+}
