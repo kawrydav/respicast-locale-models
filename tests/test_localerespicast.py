@@ -1,0 +1,167 @@
+import json
+from datetime import date, datetime
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from localerespicast import data, holiday, hub_pr, model, submission, weekly
+from localerespicast.submission import CENTRAL, build, current_round, load_config
+
+CONFIG = load_config() | {"network": {"starts": 1}}
+ORIGIN = pd.Timestamp("2026-12-30")
+FALL = .8   # what one closed day does to the made-up numbers
+
+
+def write(folder, source, day, kind, t):
+    t = t.stack().rename("value").rename_axis(["truth_date", "location"]).reset_index()
+    (folder / source).mkdir(parents=True, exist_ok=True)
+    t.to_csv(folder / source / f"{day}-{kind}_incidence.csv", index=False)
+
+
+def fake(folder, later=1.0):
+    """Eight years of made-up weeks for five countries; `later` scales a copy published on the deadline day, which must not be used."""
+    weeks = pd.date_range("2018-10-07", "2026-12-20", freq="7D")
+    rng, closed = np.random.default_rng(0), holiday.closed(weeks)
+    for i, kind in enumerate(data.KINDS):
+        t = pd.DataFrame({c: 10. ** (k % 3 + 1) * (1.3 + np.cos(2 * np.pi * (np.arange(len(weeks)) - 16 - k) / 52.18)) * np.exp(rng.normal(0, .05, len(weeks))) * FALL ** closed
+                          for k, c in enumerate(["AT", "BE", "DE", "FR", "PL"])}, index=weeks)
+        write(folder, "ERVISS", "2024-10-11", kind, t[t.index < "2024-10-07"])
+        write(folder, "ERVISS", "2026-12-25", kind, t[t.index >= "2023-10-01"])
+        write(folder, "ERVISS", "2026-12-30", kind, t[t.index >= "2023-10-01"] * later)
+    sundays = [ORIGIN + pd.Timedelta(days=7 * h - 10) for h in range(-1, 5)]
+    pd.DataFrame({"origin_date": "2026-12-30", "horizon": range(-1, 5), "is_latest": True, "target_end_date": [str(d.date()) for d in sundays]}).to_csv(folder / "rounds.csv", index=False)
+    return folder
+
+
+@pytest.fixture(scope="module")
+def folder(tmp_path_factory):
+    return fake(tmp_path_factory.mktemp("data"))
+
+
+@pytest.fixture(autouse=True, scope="module")
+def small():
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(model, "TREES", 15)   # the tests are about the code, not the forecast
+        yield
+
+
+@pytest.fixture(scope="module")
+def table(folder):
+    return build(CONFIG, ORIGIN, folder)
+
+
+def test_the_file_follows_the_hubs_format(table):
+    t, _ = table
+    assert list(t.columns) == ["origin_date", "target", "target_end_date", "horizon", "location", "output_type", "output_type_id", "value"]
+    assert len(t) == 2 * 5 * 4 * 23 and set(t["target"]) == {"ILI incidence", "ARI incidence"}
+    assert dict(zip(t["horizon"], t["target_end_date"])) == {1: "2026-12-27", 2: "2027-01-03", 3: "2027-01-10", 4: "2027-01-17"}
+    assert list(t["output_type_id"][:3]) == ["0.01", "0.025", "0.05"] and (t["value"] >= 0).all()
+
+
+def test_numbers_from_the_deadline_day_on_are_not_used(table, tmp_path):
+    other, _ = build(CONFIG, ORIGIN, fake(tmp_path, later=5.0))
+    pd.testing.assert_frame_equal(table[0], other)
+
+
+def test_older_weeks_come_from_the_first_copy(folder):
+    t = data.known(ORIGIN, "ILI", folder)
+    assert t.index[0] == pd.Timestamp("2018-10-07") and t.notna().to_numpy().mean() > .99
+
+
+def test_closed_days():
+    days = holiday.closed(pd.to_datetime(["2024-12-22", "2024-12-29", "2025-01-05", "2016-12-25", "2017-01-01", "2026-12-27", "2027-01-03", "2027-01-10"]))
+    assert list(days) == [0, 3, 2, 0, 1, 2, 2, 0]
+
+
+def test_the_holiday_fall_is_learned_and_put_back(folder, table):
+    per_day, _ = holiday.learn(data.known(ORIGIN, "ILI", folder))
+    assert np.allclose(np.exp(per_day), FALL, atol=.05)
+    m = table[0][(table[0]["output_type_id"] == "0.5") & (table[0]["location"] == "BE")].groupby("horizon")["value"].mean()
+    assert m[2] < m[3]
+
+
+def test_common_scale_ignores_the_size_of_the_numbers():
+    t = pd.DataFrame({"a": np.arange(1., 60)}, index=pd.date_range("2024-01-07", periods=59, freq="7D"))
+    t["b"] = 1000 * t["a"]
+    L, q = model.rescale(t)
+    assert np.allclose(L["a"], L["b"]) and np.isclose(q["b"], 1000 * q["a"])
+
+
+def test_clues_do_not_look_ahead():
+    t = pd.DataFrame(np.random.default_rng(1).normal(3, 1, (120, 2)), index=pd.date_range("2022-01-02", periods=120, freq="7D"), columns=["a", "b"])
+    a, b = model.clues(t)["a"][1][:100], model.clues(t.iloc[:100])["a"][1]
+    assert np.allclose(a, b, equal_nan=True)
+
+
+def test_one_odd_week_is_left_out():
+    t = pd.DataFrame({"a": [100., 110, 900, 120, 130]})
+    assert list(data.despike(t)["a"].isna()) == [False, False, True, False, False]
+
+
+def test_without_the_network_the_others_go_on(folder, monkeypatch):
+    def broken(*a):
+        raise RuntimeError("no torch")
+    monkeypatch.setattr(submission, "network", broken)
+    t, notes = build(CONFIG, ORIGIN, folder)
+    assert len(t) == 920 and "no torch" in notes[0]
+
+
+def test_rounds_end_wednesday_midnight_in_central_europe():
+    at = lambda *x: current_round(datetime(*x, tzinfo=CENTRAL))
+    assert at(2026, 12, 30, 23, 58) == date(2026, 12, 30) and at(2026, 12, 30, 23, 59) == date(2027, 1, 6) and at(2027, 1, 1, 9) == date(2027, 1, 6)
+
+
+def test_weekly_waits_saves_once_and_raises_the_alarm(folder, tmp_path):
+    at = lambda *x: datetime(*x, tzinfo=CENTRAL)
+    assert weekly.run(CONFIG, at(2027, 1, 5, 15), tmp_path, data=folder) == 0 and not list(tmp_path.iterdir())   # the next round is not open
+    assert weekly.run(CONFIG, at(2027, 1, 6, 13), tmp_path, data=folder) == 1
+    weekly.run(CONFIG, at(2026, 12, 29, 15), tmp_path, data=folder)
+    saved = tmp_path / "2026-12-30-kawrydav-blend.csv"
+    before = saved.read_bytes()
+    assert weekly.run(CONFIG, at(2026, 12, 30, 15), tmp_path, data=folder) == 0 and saved.read_bytes() == before and b"\r" not in before
+
+
+def test_old_numbers_do_not_make_a_forecast(folder, tmp_path, monkeypatch):
+    monkeypatch.setattr(weekly, "newest_copy", lambda *a: pd.Timestamp("2026-12-18"))
+    assert "not out yet" in weekly.not_ready(ORIGIN, folder)
+
+
+def test_update_takes_the_first_and_the_newest_copy_before_the_deadline(tmp_path, monkeypatch):
+    names = [f"{d}-{k}_incidence.csv" for d in ("2024-10-11", "2025-01-03", "2026-12-25", "2026-12-30") for k in data.KINDS] + ["Readme.md"]
+    monkeypatch.setattr(data, "fetch", lambda url: json.dumps({"tree": [{"path": n} for n in names]}).encode() if url.startswith(data.API) else b"x")
+    data.update(ORIGIN, tmp_path)
+    assert {p.name[:10] for p in (tmp_path / "ERVISS").iterdir()} == {"2024-10-11", "2026-12-25"} and (tmp_path / "rounds.csv").exists()
+
+
+class FakeGitHub:
+    def __init__(self, files=()):
+        self.files, self.calls = dict(files), []
+
+    def call(self, method, path, body=None):
+        import base64
+        self.calls.append((method, path, body))
+        if "/contents/" in path and method == "GET":
+            repo, name = path.split("/contents/")[0][7:], path.split("/contents/")[1].split("?")[0]
+            got = self.files.get((repo, name))
+            return (404, None) if got is None else (200, {"content": base64.b64encode(got).decode(), "sha": "s"})
+        if "/git/ref/heads/main" in path:
+            return 200, {"object": {"sha": "m"}}
+        if "/git/ref/" in path:
+            return 404, None
+        if "/pulls?" in path:
+            return 200, []
+        return 201, {"html_url": "url"}
+
+
+def test_submit_sends_the_file_with_new_metadata_and_only_once(tmp_path, capsys):
+    now, name = datetime(2026, 12, 30, 12, tzinfo=CENTRAL), "2026-12-30-kawrydav-blend.csv"
+    gh = FakeGitHub()
+    assert hub_pr.submit(CONFIG, gh, now, tmp_path) == 0 and not gh.calls   # nothing saved, nothing sent
+    (tmp_path / name).write_bytes(b"x\n")
+    hub_pr.submit(CONFIG, gh, now, tmp_path)
+    put = [p for m, p, _ in gh.calls if m == "PUT"]
+    assert any(name in p for p in put) and any("model-metadata/kawrydav-blend.yml" in p for p in put)
+    gh = FakeGitHub({(hub_pr.UPSTREAM, f"model-output/kawrydav-blend/{name}"): b"x\n"})
+    hub_pr.submit(CONFIG, gh, now, tmp_path)
+    assert all(m == "GET" for m, *_ in gh.calls) and "already in the hub" in capsys.readouterr().out

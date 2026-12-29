@@ -1,0 +1,8 @@
+__pycache__/
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+# downloaded from the RespiCast hub, can be re-created with: python -m localerespicast update
+data/
+practice/

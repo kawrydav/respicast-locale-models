@@ -1,0 +1,8 @@
+[submission]
+team = "kawrydav"          # the names used in the hub: model-output/kawrydav-blend
+model = "blend"
+fork = "kawrydav/RespiCast-SyndromicIndicators"   # pull requests to the hub come from this fork; hub/<team>-<model>.yml is the metadata
+
+# --- Neural network (network.py), one third of the forecast ---
+[network]
+starts = 8                 # random starts that are averaged
