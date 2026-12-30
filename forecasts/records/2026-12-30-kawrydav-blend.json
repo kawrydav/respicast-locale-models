@@ -1,13 +1,12 @@
 {
  "forecast": "2026-12-30-kawrydav-blend.csv",
- "note": "The forecast sent to the hub was made shortly before this repo existed, with the research version of the same model. The code recorded here gives the same numbers except in the last decimal: 99 of 4416 values differ, by at most 0.0007 (fingerprint d0fea62df6d260eff62d8625c994816dffe1c7785ca73cd3fb2c5fe645251aa1).",
- "forecast_fingerprint": "90c32dd448667c78b21cbf9658e1ab686bc6353f0de5c4260c40d37e82343b6d",
- "made": "2026-12-29 23:07 UTC",
+ "forecast_fingerprint": "680beec55030c14e9ac6ae4da7b71083e0cbe61d655f2a46a5e59cdeac1fd97a",
+ "made": "2026-12-30 00:08 UTC",
  "made_on": "own computer",
  "code": {
-  "commit": "b4593514fc5bc93fca47a5aff7fe12d0ae951bff",
+  "commit": "16596c9a2ba92fba10d3fac788c57baff082b854",
   "changed_since_commit": [],
-  "fingerprint": "99af4f3a618103b31b95f4f25e233975a9db394863704b15a169160d2dc61f86"
+  "fingerprint": "03919db95d27108c59ff5771703136abc582751eed64863176032d817cc46b3b"
  },
  "software": {
   "python": "3.12.10",
@@ -17,7 +16,8 @@
   "pyarrow": "27.0.0",
   "scipy": "1.18.1",
   "lightgbm": "4.7.0",
-  "torch": "2.16.0+cpu"
+  "torch": "2.16.0+cpu",
+  "pypdf": "7.4.2"
  },
  "inputs": {
   "rounds.csv": "ebc387cd27cdb9652d2ca245cd7ea80755f32232834fbe64541f616e217e979d",
@@ -41,6 +41,14 @@
   }
  },
  "printed": [
+  "ILI GB-ENG: national number used for the week ending 2026-12-20",
+  "ILI FR: national number used for the week ending 2026-12-20",
+  "ILI SK: national number used for the week ending 2026-12-27",
+  "ILI CZ: national number used for the week ending 2026-12-27",
+  "ARI FR: national number used for the week ending 2026-12-20",
+  "ARI BG: national number used for the week ending 2026-12-27",
+  "ARI SK: national number used for the week ending 2026-12-27",
+  "ARI CZ: national number used for the week ending 2026-12-27",
   "Neural network used (8 random starts)"
  ]
 }
