@@ -37,7 +37,10 @@ jobs:
         if: github.event_name == 'push'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python -m localerespicast weekly --practice practice
+        shell: bash
+        run: |   # what happened with the national sources is also shown on the run's page
+          python -m localerespicast weekly --practice practice | tee printed.txt
+          grep -E "national|could not be read|CHECK|WARNING|Replacing" printed.txt | sed 's/^/::notice::/' || true
 
       - name: Check the hub token
         if: github.event_name == 'push'
@@ -49,7 +52,10 @@ jobs:
         if: github.event_name != 'push'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python -m localerespicast weekly
+        shell: bash
+        run: |   # what happened with the national sources is also shown on the run's page
+          python -m localerespicast weekly | tee printed.txt
+          grep -E "national|could not be read|CHECK|WARNING|Replacing" printed.txt | sed 's/^/::notice::/' || true
 
       - name: Save it
         if: always() && github.event_name != 'push'
