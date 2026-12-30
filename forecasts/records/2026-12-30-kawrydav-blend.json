@@ -1,12 +1,12 @@
 {
  "forecast": "2026-12-30-kawrydav-blend.csv",
- "forecast_fingerprint": "cd6bb696b0d6e4cb170807fa6b539b0a922e5b9cd44fb2546bdc3c8e529a8c5e",
- "made": "2026-12-30 01:25 UTC",
+ "forecast_fingerprint": "d90bfbb58601e3f2564117c089b4dc31b0af8fe41145410c2e39dd928549dd24",
+ "made": "2026-12-30 01:36 UTC",
  "made_on": "own computer",
  "code": {
-  "commit": "8fb561f2b3776cc65fa3e1fabb57436b93ebca4c",
+  "commit": "2aae0bc376b69a317d384750869e9a306d684352",
   "changed_since_commit": [],
-  "fingerprint": "913a40e7daf88cc04bd9c268eaeca982de2e5617b09dcc319951aefaee66d48b"
+  "fingerprint": "b824b6fb837551c163f398aee9f8d7cdbb68e2cfa6b44d00e88be59f685a3bb9"
  },
  "software": {
   "python": "3.12.10",
@@ -21,6 +21,7 @@
  },
  "inputs": {
   "rounds.csv": "ebc387cd27cdb9652d2ca245cd7ea80755f32232834fbe64541f616e217e979d",
+  "ages/2026-12-25.csv": "2d6768d240ebfea96d22ade3314ec6ab7715b1728d07249e057feb7cbeb4a923",
   "ERVISS/ (194 files)": "ce120b4b48abf5866acd62b10bc4bcbbf70742f597a6e34088443468eb3a9538",
   "FluID/2024-10-18-ARI_incidence.csv": "ecfec0618dd1786cd371949ff5095fe9b23c62aea6c8a8177e020e04b8cfe6fb",
   "FluID/2024-10-18-ILI_incidence.csv": "c434f2f7b8b5d3892e2a58175f6f66951a8419ace31f8d1f60ff7d1210d35829",
@@ -46,6 +47,7 @@
   "ARI BG: national number used for the week ending 2026-12-27",
   "ARI SK: national number used for the week ending 2026-12-27",
   "ARI CZ: national number used for the week ending 2026-12-27",
+  "Cyprus: incomplete by its age groups: 2026-12-06",
   "Neural network used (8 random starts)"
  ]
 }
