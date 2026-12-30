@@ -17,15 +17,17 @@ four weeks, as 23 quantiles. Model name: `kawrydav-blend`. It is a sister of
    often reach the hub late. We read these public numbers directly. If the first week is already published, our forecast for it is that number with
    a range for later corrections (France's first numbers fall by about 9%), and the next weeks start from there. A source that cannot be read, or that no
    longer agrees with the hub in the weeks both have, is left out. Any team could do this; the hub could even things out by collecting these numbers itself.
-3. **Holidays** (`holiday.py`). Doctors' offices close around Christmas and New Year, so reported visits fall. Each country's fall per closed weekday
+3. **Later changes** (`revisions.py`). Many countries change their newest numbers afterwards, often in the same way each time: Cyprus's first numbers are
+   usually raised by about half. Each country's usual change is learned from the hub's dated copies, and the newest numbers are corrected by it.
+4. **Holidays** (`holiday.py`). Doctors' offices close around Christmas and New Year, so reported visits fall. Each country's fall per closed weekday
    is learned from its earlier years, taken out before the models see the numbers, and put back into the forecast.
-4. **A common scale** (`model.py`). Countries count visits very differently: Malta reports over 10,000 per 100,000 in weeks when England reports 30.
+5. **A common scale** (`model.py`). Countries count visits very differently: Malta reports over 10,000 per 100,000 in weeks when England reports 30.
    Each country's numbers are rescaled so that 100 is its own 95th percentile so far.
-5. **Three models** predict the growth from the newest number, each learning from all countries' ILI and ARI together:
+6. **Three models** predict the growth from the newest number, each learning from all countries' ILI and ARI together:
    - a **ridge regression**, whose weights then move toward a country's own as far as its past supports;
    - **quantile trees** (LightGBM);
    - a small **neural network** (`network.py`, PyTorch), trained on all countries, then a little more on each country alone; the average of 8 random starts.
-6. **The average** of the three, quantile by quantile on the log scale, is the forecast. If PyTorch is missing, the other two go on alone and the job reports it.
+7. **The average** of the three, quantile by quantile on the log scale, is the forecast. If PyTorch is missing, the other two go on alone and the job reports it.
 
 We also tried lab test results, age groups and US states' numbers. None of them made the forecasts better, so they are not used.
 
@@ -44,7 +46,8 @@ ensemble in brackets:
 | past year | **0.73** (0.82) | **0.56** (0.67) | **0.69** (0.97) | **0.55** (0.72) |
 | since October 2026 | **0.75** (0.78) | **0.49** (0.49) | **0.71** (0.78) | **0.56** (0.60) |
 
-This table is without the national numbers. With them, the error over all four weeks fell by about 30% for England's ILI and 35% for France, in 52 and 58
+This table is without the correction for later changes, which cut the ARI error of the past year by a further 10% (mostly in Cyprus; ILI 1%), and without
+the national numbers. With those, the error over all four weeks fell by about 30% for England's ILI and 35% for France, in 52 and 58
 past rounds. The other countries' numbers could not be tested on past rounds.
 
 Expect live results to be worse: this is a backtest, and this version was chosen by looking at those rounds. The ranges are a little too narrow (the 80%

@@ -7,6 +7,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -62,6 +63,17 @@ def update(origin, folder: Path = DATA) -> Path:
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_bytes(raw)
     return folder
+
+
+def history(origin, folder: Path = DATA) -> None:
+    """Also download the ECDC's dated copies in between, which show how countries change their numbers later (revisions.py)."""
+    path = "target-data/ERVISS/snapshots"
+    names = [x["path"] for x in json.loads(fetch(API + path))["tree"]]
+    want = [n for kind in KINDS for day, n in copies(names, kind).items() if day < pd.Timestamp(origin) and not (folder / "ERVISS" / n).exists()]
+    with ThreadPoolExecutor(8) as pool:
+        content = list(pool.map(lambda n: fetch(f"{RAW}{path}/{n}"), want))
+    for n, raw in zip(want, content):
+        (folder / "ERVISS" / n).write_bytes(raw)
 
 
 def open_round(folder: Path = DATA) -> tuple[pd.Timestamp, dict[int, pd.Timestamp]]:

@@ -12,7 +12,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import national
-from .data import DATA, KINDS, known, newest_copy, open_round
+from .data import DATA, KINDS, history, known, newest_copy, open_round
 from .submission import CENTRAL, ROOT, build, check, current_round, due, file_name
 
 ALARM_HOUR = 12   # from noon in Central Europe on the deadline day, still having no data counts as a failure (GitHub then sends an email)
@@ -74,6 +74,7 @@ def run(config: dict, now: datetime | None = None, folder: Path = ROOT / "foreca
         saved = pd.read_csv(path, dtype={"output_type_id": str})
         kept = {key: week for key, week in had.items() if week > have.get(key, "")}   # known this morning, but not readable now
     print(*failed, sep="\n", end="\n" if failed else "")
+    history(origin, data)
     table, notes = build(config, origin, data, found)
     if again and kept:
         mine = lambda t: pd.Series([(target[:3], c) in kept for target, c in zip(t["target"], t["location"])], t.index)

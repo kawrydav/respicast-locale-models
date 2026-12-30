@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from localerespicast import data, holiday, hub_pr, model, national, submission, weekly
+from localerespicast import data, holiday, hub_pr, model, national, revisions, submission, weekly
 from localerespicast.submission import CENTRAL, build, current_round, load_config
 
 CONFIG = load_config() | {"network": {"starts": 1}}
@@ -45,6 +45,7 @@ def small():
     with pytest.MonkeyPatch.context() as m:
         m.setattr(model, "TREES", 15)   # the tests are about the code, not the forecast
         m.setattr(national, "collect", lambda origin: ({}, []))   # no websites
+        m.setattr(weekly, "history", lambda *a: None)
         yield
 
 
@@ -243,3 +244,24 @@ def test_a_saved_forecast_is_replaced_only_in_the_evening_and_for_newer_national
     assert len(made) == 1 and len(new) == len(old) and path.read_bytes() != before
     austria = new[new["location"] == "AT"].groupby("target")["value"]   # its website could not be read this time: the saved forecast stays
     assert (austria.min()["ILI incidence"], austria.max()["ILI incidence"]) == (7, 7) and austria.max()["ARI incidence"] != 7
+
+
+def test_usual_later_changes_are_learned_only_from_before_the_deadline(tmp_path):
+    weeks = pd.date_range("2026-01-04", "2026-12-20", freq="7D")
+    for day in [w + pd.Timedelta(days=5) for w in weeks[10:]] + [ORIGIN]:
+        t = pd.DataFrame({"CY": 1000., "DE": 500.}, weeks[weeks < day])
+        t.iloc[-1, 0] = 600.                                    # Cyprus: the newest number is always too low
+        write(tmp_path, "ERVISS", str(day.date()), "ARI", t if day < ORIGIN else t * 9)
+    z = revisions.usual_changes(ORIGIN, "ARI", tmp_path)
+    assert .8 * np.log(1000 / 600) < z["CY"].iloc[-1] < np.log(1000 / 600) and abs(z["CY"].iloc[:-1]).max() < 1e-9 and abs(z["DE"]).max() < 1e-9
+    t = data.known(ORIGIN, "ARI", tmp_path)
+    assert 900 < revisions.correct(t, z)["CY"].iloc[-1] < 1000 and revisions.correct(t, z, leave=["CY"])["CY"].iloc[-1] == 600
+
+
+def test_history_downloads_only_what_is_missing(tmp_path, monkeypatch):
+    names, asked = [f"{d}-ILI_incidence.csv" for d in ("2024-10-11", "2025-01-03", "2026-12-25", "2026-12-30")], []
+    monkeypatch.setattr(data, "fetch", lambda url: json.dumps({"tree": [{"path": n} for n in names]}).encode() if url.startswith(data.API) else asked.append(url) or b"x")
+    (tmp_path / "ERVISS").mkdir()
+    (tmp_path / "ERVISS" / names[0]).write_bytes(b"old")
+    data.history(ORIGIN, tmp_path)
+    assert sorted(u[-28:] for u in asked) == sorted(n[-28:] for n in names[1:3]) and (tmp_path / "ERVISS" / names[0]).read_bytes() == b"old"

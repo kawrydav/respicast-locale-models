@@ -15,6 +15,7 @@ from .data import DATA, KINDS, known, target_weeks
 from .holiday import closed, learn
 from .model import LEVELS, STEPS, clues, lessons, regression, rescale, trees
 from .network import network
+from .revisions import correct, usual_changes
 
 ROOT = Path(__file__).resolve().parents[1]
 CENTRAL = ZoneInfo("Europe/Berlin")
@@ -52,6 +53,7 @@ def build(config: dict, origin, folder: Path = DATA, found: dict | None = None) 
         t, new, lines = national.add(known(origin, kind, folder), kind, found or {})
         print(*lines, sep="\n", end="\n" if lines else "")
         out |= {(kind, c): v for c, v in new.items()}
+        t = correct(t, usual_changes(origin, kind, folder), leave=[c for c in new if c in national.REVISED])
         per_day, unsure = learn(t)
         L, q = rescale(t / np.exp(np.outer(closed(t.index), per_day.to_numpy())))
         table = clues(L)

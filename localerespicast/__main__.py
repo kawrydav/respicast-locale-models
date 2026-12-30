@@ -48,6 +48,7 @@ def main():
         with record.keep(path.parent, path.parent / "records", data.DATA, config):
             found, failed = national.collect(origin) if now < due(origin) else ({}, ["The round is over: national numbers are left out, as they were not all known then"])
             print(*failed, sep="\n", end="\n" if failed else "")
+            data.history(origin)
             table, _ = build(config, origin, found=found)
             table.to_csv(path, index=False, lineterminator="\n")
         print("wrote", path)
