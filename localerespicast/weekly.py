@@ -13,7 +13,7 @@ import pandas as pd
 
 from . import national
 from .data import DATA, KINDS, known, newest_copy, open_round
-from .submission import CENTRAL, ROOT, build, current_round, due, file_name
+from .submission import CENTRAL, ROOT, build, check, current_round, due, file_name
 
 ALARM_HOUR = 12   # from noon in Central Europe on the deadline day, still having no data counts as a failure (GitHub then sends an email)
 REFRESH_HOUR = 16   # from then on, on the deadline day, a saved forecast can be replaced by one with newer national numbers
@@ -61,16 +61,26 @@ def run(config: dict, now: datetime | None = None, folder: Path = ROOT / "foreca
     found, failed = national.collect(origin)
     if again:
         try:
-            had = national.gained(json.loads((folder / "records" / f"{path.stem}.json").read_text(encoding="utf-8"))["printed"], origin)
+            had = national.used(json.loads((folder / "records" / f"{path.stem}.json").read_text(encoding="utf-8"))["printed"])
         except (OSError, ValueError, KeyError):
-            had = 0
-        have = sum(national.gained(national.add(known(origin, kind, data), kind, found)[2], origin) for kind in KINDS)
-        if have <= had:
-            print(f"{path.name} is already saved, and there are no newer national numbers ({have} country-weeks, {had} used)")
+            had = {}
+        have = national.used(line for kind in KINDS for line in national.add(known(origin, kind, data), kind, found)[2])
+        newer = [f"{k} {c}" for (k, c), week in have.items() if week > had.get((k, c), "")]
+        if not newer:
+            print(f"{path.name} is already saved, and there are no newer national numbers")
+            print(*failed, sep="\n", end="\n" if failed else "")
             return 0
-        print(f"Replacing {path.name}: {have} country-weeks from national institutes instead of {had}")
+        print(f"Replacing {path.name}: newer national numbers for {', '.join(newer)}")
+        saved = pd.read_csv(path, dtype={"output_type_id": str})
+        kept = {key: week for key, week in had.items() if week > have.get(key, "")}   # known this morning, but not readable now
     print(*failed, sep="\n", end="\n" if failed else "")
     table, notes = build(config, origin, data, found)
+    if again and kept:
+        mine = lambda t: pd.Series([(target[:3], c) in kept for target, c in zip(t["target"], t["location"])], t.index)
+        table = pd.concat([table[~mine(table)], saved[mine(saved)]], ignore_index=True)
+        check(table)
+        for (kind, c), week in kept.items():
+            print(f"{kind} {c}: national number kept for the week ending {week}, from the forecast saved before")
     if not practice and datetime.now(CENTRAL) >= due(origin) and now < due(origin):
         print(f"MISSED: the deadline for {origin} passed while the forecast was being made")
         return 1

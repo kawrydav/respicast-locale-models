@@ -106,18 +106,21 @@ def bulgaria(origin) -> dict:
 
 def slovakia(origin) -> dict:
     """Public Health Authority: weekly information on ARI and ILI, on Mondays."""
-    ari, ili = {}, {}
+    ari, ili, trouble = {}, {}, "no numbers on the pages"
     for back in range(4):
         y, w, _ = (origin - pd.Timedelta(days=3) - back * WEEK).isocalendar()
         try:
             t = plain(page("https://www.uvzsr.sk/web/uvz/home/-/asset_publisher/lgbl/content/informacia-o-vyskyte-akutnych-respiracnych-ochoreni-a-chripky-a-"
                            f"chripke-podobnych-ochoreni-v-slovenskej-republike-za-{w}-kalendarny-tyzden-{y}"))
-        except OSError:
+        except OSError as e:   # the newest page may not exist yet
+            trouble = f"{type(e).__name__}: {e}"
             continue
         a = re.search(rf"\b{w}\. kalendárnom týždni {y} bolo hlásených.{{0,80}}\(ARO\).{{0,20}}chorobnosť ([\d \xa0]+,\d)", t)
         i = re.search(r"\(chorobnosť ([\d \xa0]+,\d)/100", t)
         if a and i:
             ari[sunday(y, w)], ili[sunday(y, w)] = number(a[1]), number(i[1])
+    if not ari:
+        raise ValueError(trouble)
     return {("ARI", "SK"): series(ari), ("ILI", "SK"): series(ili)}
 
 
@@ -220,7 +223,7 @@ def add(t: pd.DataFrame, kind: str, found: dict) -> tuple[pd.DataFrame, dict, li
     return t, new, said
 
 
-def gained(lines, origin) -> int:
-    """How many country-weeks the hub lacked were filled, from the lines that `add` returned (or a record of them)."""
-    days = [re.search(r"national number used for the week ending (\d{4}-\d\d-\d\d)", x) for x in lines]
-    return sum(4 - (pd.Timestamp(origin) - pd.Timestamp(d[1])).days // 7 for d in days if d)
+def used(lines) -> dict[tuple[str, str], str]:
+    """{(kind, country): newest week taken from a national institute}, from the lines that `add` returned (or a record of them)."""
+    found = [re.match(r"(ILI|ARI) (\S+): national number (?:used|kept) for the week ending (\d{4}-\d\d-\d\d)", x) for x in lines]
+    return {(m[1], m[2]): m[3] for m in found if m}

@@ -199,7 +199,7 @@ def test_frances_first_number_is_corrected_for_later_changes(folder):
     t = data.known(ORIGIN, "ILI", folder)
     own = pd.concat([t["FR"].iloc[-6:], pd.Series([100.], [pd.Timestamp("2026-12-27")])])
     got, new, said = national.add(t, "ILI", {("ILI", "FR"): own})
-    assert new["FR"][0] == pytest.approx(100) and got["FR"].iloc[-1] == pytest.approx(100 * np.exp(-.093)) and national.gained(said, ORIGIN) == 4
+    assert new["FR"][0] == pytest.approx(100) and got["FR"].iloc[-1] == pytest.approx(100 * np.exp(-.093)) and national.used(said) == {("ILI", "FR"): "2026-12-27"}
 
 
 def test_one_broken_website_does_not_stop_the_others(monkeypatch):
@@ -224,16 +224,22 @@ def test_a_saved_forecast_is_replaced_only_in_the_evening_and_for_newer_national
     t = data.known(ORIGIN, "ILI", folder)
     found = {("ILI", "FR"): pd.concat([t["FR"].iloc[-6:], t["FR"].iloc[-1:].set_axis([pd.Timestamp("2026-12-27")])])}
     path, made = tmp_path / f"{name}.csv", []
-    path.write_text("old")
+    old = build(CONFIG, ORIGIN, folder)[0]
+    old.loc[old["location"] == "AT", "value"] = 7.
+    old.to_csv(path, index=False, lineterminator="\n")
+    before = path.read_bytes()
     monkeypatch.setattr(national, "collect", lambda o: (found, []))
     monkeypatch.setattr(weekly, "build", lambda *a: made.append(a) or build(*a))
     weekly.run(CONFIG, at(2026, 12, 30, 11), tmp_path, data=folder)
-    assert path.read_text() == "old"
+    assert path.read_bytes() == before
     (tmp_path / "records").mkdir()
     record = tmp_path / "records" / f"{name}.json"
     record.write_text(json.dumps({"printed": ["ILI FR: national number used for the week ending 2026-12-27"]}))
     weekly.run(CONFIG, at(2026, 12, 30, 20), tmp_path, data=folder)
-    assert path.read_text() == "old" and not made
-    record.write_text(json.dumps({"printed": ["ILI FR: national number used for the week ending 2026-12-20"]}))
+    assert path.read_bytes() == before and not made
+    record.write_text(json.dumps({"printed": ["ILI FR: national number used for the week ending 2026-12-20", "ILI AT: national number used for the week ending 2026-12-27"]}))
     weekly.run(CONFIG, at(2026, 12, 30, 20), tmp_path, data=folder)
-    assert len(made) == 1 and path.read_text() != "old"
+    new = pd.read_csv(path)
+    assert len(made) == 1 and len(new) == len(old) and path.read_bytes() != before
+    austria = new[new["location"] == "AT"].groupby("target")["value"]   # its website could not be read this time: the saved forecast stays
+    assert (austria.min()["ILI incidence"], austria.max()["ILI incidence"]) == (7, 7) and austria.max()["ARI incidence"] != 7
