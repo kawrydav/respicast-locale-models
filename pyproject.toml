@@ -17,3 +17,6 @@ network = ["torch>=2.2"]
 
 [tool.setuptools.packages.find]
 include = ["localerespicast*"]
+
+[tool.setuptools.package-data]
+localerespicast = ["*.csv"]

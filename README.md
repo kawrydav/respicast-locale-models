@@ -18,7 +18,8 @@ four weeks, as 23 quantiles. Model name: `kawrydav-blend`. It is a sister of
    a range for later corrections (France's first numbers fall by about 9%), and the next weeks start from there. A source that cannot be read, or that no
    longer agrees with the hub in the weeks both have, is left out. Any team could do this; the hub could even things out by collecting these numbers itself.
 3. **Later changes** (`revisions.py`). Many countries change their newest numbers afterwards, often in the same way each time: Cyprus's first numbers are
-   usually raised by about half. Each country's usual change is learned from the hub's dated copies, and the newest numbers are corrected by it.
+   usually raised by about half. Each country's usual change is learned from the hub's dated copies, and the newest numbers are corrected by it. For Cyprus the ECDC's rates by age show which totals are still
+   incomplete (visits by children seem to be reported late), and only those are raised.
 4. **Holidays** (`holiday.py`). Doctors' offices close around Christmas and New Year, so reported visits fall. Each country's fall per closed weekday
    is learned from its earlier years, taken out before the models see the numbers, and put back into the forecast.
 5. **A common scale** (`model.py`). Countries count visits very differently: Malta reports over 10,000 per 100,000 in weeks when England reports 30.
@@ -46,7 +47,7 @@ ensemble in brackets:
 | past year | **0.73** (0.82) | **0.56** (0.67) | **0.69** (0.97) | **0.55** (0.72) |
 | since October 2026 | **0.75** (0.78) | **0.49** (0.49) | **0.71** (0.78) | **0.56** (0.60) |
 
-This table is without the correction for later changes, which cut the ARI error of the past year by a further 10% (mostly in Cyprus; ILI 1%), and without
+This table is without the correction for later changes, which cut the ARI error of the past year by a further 13% (mostly in Cyprus; ILI 1%), and without
 the national numbers. With those, the error over all four weeks fell by about 30% for England's ILI and 35% for France, in 52 and 58
 past rounds. The other countries' numbers could not be tested on past rounds.
 
@@ -75,7 +76,11 @@ versions, fingerprints (SHA-256) of the forecast and of the downloaded inputs, a
 ## Data and license
 
 - **Data:** the RespiCast hub's target data, from the ECDC's [ERVISS](https://erviss.org/) and the WHO's
-  [FluID](https://www.who.int/teams/global-influenza-programme/surveillance-and-monitoring/fluid). Downloaded at each run and not stored here.
+  [FluID](https://www.who.int/teams/global-influenza-programme/surveillance-and-monitoring/fluid). Downloaded at each run and not stored here, except
+  `localerespicast/cyprus_completeness.csv`: Cyprus's ARI totals in the ECDC's [dated copies](https://github.com/EU-ECDC/Respiratory_viruses_weekly_data).
+  Dataset provided by ECDC based on data provided by public health authorities, scientific institutes or health care providers in the relevant
+  reporting countries and/or by WHO ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Changes made: only Cyprus's recent totals are kept,
+  multiplied by 1,000 as in the hub, with our own mark of which look incomplete.
 - **National numbers**, also only read at each run and not stored here: UK Health Security Agency (contains public sector information licensed under the
   [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)); réseau Sentinelles, IPLESP (INSERM/Sorbonne
   Université), https://www.sentiweb.fr/; [NCIPD](https://grippe.gateway.bg/) (Bulgaria); [ÚVZ SR](https://www.uvzsr.sk/) (Slovakia);

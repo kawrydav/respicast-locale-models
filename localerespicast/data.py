@@ -1,6 +1,7 @@
 """The hub's ILI and ARI numbers (visits per 100,000 people a week), as published before a deadline. Downloaded at each run, not stored in the repo."""
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
@@ -18,6 +19,7 @@ REPO = "european-modelling-hubs/RespiCast-SyndromicIndicators"
 RAW, API = f"https://raw.githubusercontent.com/{REPO}/main/", f"https://api.github.com/repos/{REPO}/git/trees/main:"
 SOURCES = ("ERVISS", "FluID")   # the ECDC's numbers; the WHO's, for the UK and Switzerland
 KINDS = ("ILI", "ARI")
+AGES = "EU-ECDC/Respiratory_viruses_weekly_data"   # the ECDC's own files, with rates by age (credit in the README)
 ROUNDS = "supporting-files/forecasting_weeks.csv"   # the hub's list of rounds and the weeks to forecast
 WEEK = pd.Timedelta(weeks=1)
 PAUSE = (pd.Timestamp("2020-03-01"), pd.Timestamp("2021-06-30"))   # lockdown months: never learned from
@@ -25,7 +27,7 @@ PAUSE = (pd.Timestamp("2020-03-01"), pd.Timestamp("2021-06-30"))   # lockdown mo
 
 def fetch(url: str, tries: int = 5) -> bytes:
     headers = {"User-Agent": "respicast-locale-models"}
-    if url.startswith(API) and os.environ.get("GITHUB_TOKEN"):   # GitHub's machines share the limit for requests without a token
+    if url.startswith("https://api.github.com/") and os.environ.get("GITHUB_TOKEN"):   # GitHub's machines share the limit for requests without a token
         headers["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
     for i in range(tries):
         try:
@@ -74,6 +76,24 @@ def history(origin, folder: Path = DATA) -> None:
         content = list(pool.map(lambda n: fetch(f"{RAW}{path}/{n}"), want))
     for n, raw in zip(want, content):
         (folder / "ERVISS" / n).write_bytes(raw)
+    try:
+        ages(origin, folder)
+    except Exception as e:   # only Cyprus's correction uses them
+        print(f"Rates by age could not be read: {type(e).__name__}: {str(e)[:120]}")
+
+
+def ages(origin, folder: Path = DATA) -> None:
+    """Cyprus's ARI rates by age in the ECDC's dated copies that revisions.py does not know yet: one small file per copy in folder/ages."""
+    from .revisions import SEEN
+    last = pd.read_csv(SEEN, parse_dates=["day"])["day"].max() if SEEN.exists() else pd.Timestamp("2024-01-01")
+    tree = json.loads(fetch(f"https://api.github.com/repos/{AGES}/git/trees/main:data/snapshots"))["tree"]
+    for n in sorted(x["path"] for x in tree if re.fullmatch(r"\d{4}-\d\d-\d\d_ILIARIRates\.csv", x["path"])):
+        if last < pd.Timestamp(n[:10]) < pd.Timestamp(origin) and not (folder / "ages" / f"{n[:10]}.csv").exists():
+            t = pd.read_csv(io.BytesIO(fetch(f"https://raw.githubusercontent.com/{AGES}/main/data/snapshots/{n}")))
+            t = t[(t["countryname"] == "Cyprus") & (t["indicator"] == "ARIconsultationrate")].drop_duplicates(["yearweek", "age"])
+            t = t.assign(week=[pd.Timestamp.fromisocalendar(int(w[:4]), int(w[-2:]), 7) for w in t["yearweek"]])
+            (folder / "ages").mkdir(parents=True, exist_ok=True)
+            t.pivot(index="week", columns="age", values="value").to_csv(folder / "ages" / f"{n[:10]}.csv")
 
 
 def open_round(folder: Path = DATA) -> tuple[pd.Timestamp, dict[int, pd.Timestamp]]:

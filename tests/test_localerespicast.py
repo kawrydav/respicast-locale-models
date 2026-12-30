@@ -261,7 +261,24 @@ def test_usual_later_changes_are_learned_only_from_before_the_deadline(tmp_path)
 def test_history_downloads_only_what_is_missing(tmp_path, monkeypatch):
     names, asked = [f"{d}-ILI_incidence.csv" for d in ("2024-10-11", "2025-01-03", "2026-12-25", "2026-12-30")], []
     monkeypatch.setattr(data, "fetch", lambda url: json.dumps({"tree": [{"path": n} for n in names]}).encode() if url.startswith(data.API) else asked.append(url) or b"x")
+    monkeypatch.setattr(data, "ages", lambda *a: None)
     (tmp_path / "ERVISS").mkdir()
     (tmp_path / "ERVISS" / names[0]).write_bytes(b"old")
     data.history(ORIGIN, tmp_path)
     assert sorted(u[-28:] for u in asked) == sorted(n[-28:] for n in names[1:3]) and (tmp_path / "ERVISS" / names[0]).read_bytes() == b"old"
+
+
+def test_cyprus_ages_show_which_totals_are_incomplete(tmp_path):
+    weeks = pd.date_range("2025-01-05", "2026-12-20", freq="7D")
+    ages = pd.DataFrame(np.random.default_rng(3).uniform(5, 30, (len(weeks), 4)), weeks, revisions.YOUNG_TO_OLD)
+    final, parts = ages.to_numpy() @ [.1, .2, .5, .2], []
+    write(tmp_path, "ERVISS", "2026-12-25", "ARI", pd.DataFrame({"CY": np.r_[final[:-1], final[-1] / 1.5] * 1000}, weeks))
+    for day in pd.date_range("2026-06-05", "2026-12-25", freq="7D"):
+        t = ages[weeks < day].assign(total=final[:(weeks < day).sum()])
+        t.iloc[-1, -1] /= 1.5                                    # the newest total lacks the children
+        parts.append(revisions.completeness(day, t))
+    assert parts[-1]["incomplete"].tolist() == [False] * (len(parts[-1]) - 1) + [True]
+    pd.concat(parts).to_csv(tmp_path / "seen.csv", index=False)
+    z = revisions.cyprus(ORIGIN, tmp_path, tmp_path / "seen.csv")
+    assert .8 * np.log(1.5) < z.iloc[-1] <= np.log(1.5) + .01 and abs(z.iloc[:-1]).max() < .01
+    assert revisions.cyprus(ORIGIN + 4 * data.WEEK, tmp_path, tmp_path / "seen.csv") is None   # too old
