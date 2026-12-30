@@ -1,19 +1,19 @@
 {
  "forecast": "2026-12-30-kawrydav-blend.csv",
- "forecast_fingerprint": "d90bfbb58601e3f2564117c089b4dc31b0af8fe41145410c2e39dd928549dd24",
- "made": "2026-12-30 01:36 UTC",
- "made_on": "own computer",
+ "forecast_fingerprint": "f4d1b721f1e0c9cc97b22ee92cb88c8eecd1c1b6362f9b562966893608d703ee",
+ "made": "2026-12-30 21:30 UTC",
+ "made_on": "https://github.com/kawrydav/respicast-locale-models/actions/runs/52843596784",
  "code": {
-  "commit": "2aae0bc376b69a317d384750869e9a306d684352",
+  "commit": "ae50f27bb9bf7ac67cc79f6580aaf0bc27daad24",
   "changed_since_commit": [],
   "fingerprint": "b824b6fb837551c163f398aee9f8d7cdbb68e2cfa6b44d00e88be59f685a3bb9"
  },
  "software": {
-  "python": "3.12.10",
-  "system": "Windows AMD64",
-  "numpy": "2.5.5",
+  "python": "3.12.16",
+  "system": "Linux x86_64",
+  "numpy": "2.6.0",
   "pandas": "3.1.2",
-  "pyarrow": "27.0.0",
+  "pyarrow": null,
   "scipy": "1.18.1",
   "lightgbm": "4.7.0",
   "torch": "2.16.0+cpu",
@@ -21,12 +21,12 @@
  },
  "inputs": {
   "rounds.csv": "ebc387cd27cdb9652d2ca245cd7ea80755f32232834fbe64541f616e217e979d",
-  "ages/2026-12-25.csv": "2d6768d240ebfea96d22ade3314ec6ab7715b1728d07249e057feb7cbeb4a923",
   "ERVISS/ (194 files)": "ce120b4b48abf5866acd62b10bc4bcbbf70742f597a6e34088443468eb3a9538",
   "FluID/2024-10-18-ARI_incidence.csv": "ecfec0618dd1786cd371949ff5095fe9b23c62aea6c8a8177e020e04b8cfe6fb",
   "FluID/2024-10-18-ILI_incidence.csv": "c434f2f7b8b5d3892e2a58175f6f66951a8419ace31f8d1f60ff7d1210d35829",
   "FluID/2026-12-18-ARI_incidence.csv": "4962be3338d10367b4204b0285d61878da1de7c19b4afaf9f19cbc5920bc7229",
-  "FluID/2026-12-18-ILI_incidence.csv": "43a6c0df33bbcfc8b44526c2d825428a3937cc1bd363e6430b4a4ac0267ec7d8"
+  "FluID/2026-12-18-ILI_incidence.csv": "43a6c0df33bbcfc8b44526c2d825428a3937cc1bd363e6430b4a4ac0267ec7d8",
+  "ages/2026-12-25.csv": "2d6768d240ebfea96d22ade3314ec6ab7715b1728d07249e057feb7cbeb4a923"
  },
  "settings": {
   "submission": {
@@ -39,15 +39,18 @@
   }
  },
  "printed": [
+  "Replacing 2026-12-30-kawrydav-blend.csv: newer national numbers for ILI FR, ARI FR",
+  "Slovakia (ÚVZ SR) could not be read: ValueError: HTTPError: HTTP Error 401: Unauthorized",
   "ILI GB-ENG: national number used for the week ending 2026-12-20",
-  "ILI FR: national number used for the week ending 2026-12-20",
-  "ILI SK: national number used for the week ending 2026-12-27",
+  "ILI FR: national number used for the week ending 2026-12-27",
   "ILI CZ: national number used for the week ending 2026-12-27",
-  "ARI FR: national number used for the week ending 2026-12-20",
+  "ARI FR: national number used for the week ending 2026-12-27",
   "ARI BG: national number used for the week ending 2026-12-27",
-  "ARI SK: national number used for the week ending 2026-12-27",
   "ARI CZ: national number used for the week ending 2026-12-27",
   "Cyprus: incomplete by its age groups: 2026-12-06",
-  "Neural network used (8 random starts)"
+  "Neural network used (8 random starts)",
+  "ILI SK: national number kept for the week ending 2026-12-27, from the forecast saved before",
+  "ARI SK: national number kept for the week ending 2026-12-27, from the forecast saved before",
+  "Saved 2026-12-30-kawrydav-blend.csv: {'ARI incidence': 23, 'ILI incidence': 25} countries, 4416 rows"
  ]
 }
