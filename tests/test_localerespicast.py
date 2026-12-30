@@ -5,11 +5,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from localerespicast import data, holiday, hub_pr, model, submission, weekly
+from localerespicast import data, holiday, hub_pr, model, national, submission, weekly
 from localerespicast.submission import CENTRAL, build, current_round, load_config
 
 CONFIG = load_config() | {"network": {"starts": 1}}
 ORIGIN = pd.Timestamp("2026-12-30")
+COLLECT = national.collect
 FALL = .8   # what one closed day does to the made-up numbers
 
 
@@ -43,6 +44,7 @@ def folder(tmp_path_factory):
 def small():
     with pytest.MonkeyPatch.context() as m:
         m.setattr(model, "TREES", 15)   # the tests are about the code, not the forecast
+        m.setattr(national, "collect", lambda origin: ({}, []))   # no websites
         yield
 
 
@@ -165,3 +167,73 @@ def test_submit_sends_the_file_with_new_metadata_and_only_once(tmp_path, capsys)
     gh = FakeGitHub({(hub_pr.UPSTREAM, f"model-output/kawrydav-blend/{name}"): b"x\n"})
     hub_pr.submit(CONFIG, gh, now, tmp_path)
     assert all(m == "GET" for m, *_ in gh.calls) and "already in the hub" in capsys.readouterr().out
+
+
+def weekly_numbers(t, c, weeks, times=1.0):
+    return pd.Series([t[c].dropna().iloc[-1] * times] * len(weeks), pd.DatetimeIndex(weeks))
+
+
+def test_a_national_number_for_the_first_week_becomes_the_forecast(folder, table):
+    t = data.known(ORIGIN, "ARI", folder)
+    own = t["AT"].iloc[-4:] * 2                                # the institute counts twice as much as the hub
+    own[pd.Timestamp("2026-12-27")] = own.iloc[-1] * .8
+    with pytest.MonkeyPatch.context() as m:
+        m.setitem(national.FIRST, ("ARI", "AT"), (0, .02))
+        new, _ = build(CONFIG, ORIGIN, folder, {("ARI", "AT"): own})
+    pick = lambda x, h: x[(x["target"] == "ARI incidence") & (x["location"] == "AT") & (x["horizon"] == h)].set_index("output_type_id")["value"]
+    assert len(new) == len(table[0]) and np.isclose(pick(new, 1)["0.5"], t["AT"].iloc[-1] * .8, rtol=.01)
+    assert pick(new, 1)["0.9"] / pick(new, 1)["0.1"] < 1.1 < pick(new, 2)["0.9"] / pick(new, 2)["0.1"]
+
+
+def test_national_numbers_that_do_not_fit_the_hub_are_left_out(folder):
+    t = data.known(ORIGIN, "ILI", folder)
+    week, both = pd.Timestamp("2026-12-27"), t["FR"].iloc[-6:]
+    odd = both * np.array([1, 2, .5, 2, .5, 1])
+    for own in (pd.concat([odd, both.iloc[-1:].set_axis([week])]), pd.concat([both, 20 * both.iloc[-1:].set_axis([week])]), both.iloc[-1:].set_axis([week])):
+        same, new, said = national.add(t, "ILI", {("ILI", "FR"): own})
+        assert not new and "not used" in said[0]
+        pd.testing.assert_frame_equal(same, t)
+
+
+def test_frances_first_number_is_corrected_for_later_changes(folder):
+    t = data.known(ORIGIN, "ILI", folder)
+    own = pd.concat([t["FR"].iloc[-6:], pd.Series([100.], [pd.Timestamp("2026-12-27")])])
+    got, new, said = national.add(t, "ILI", {("ILI", "FR"): own})
+    assert new["FR"][0] == pytest.approx(100) and got["FR"].iloc[-1] == pytest.approx(100 * np.exp(-.093)) and national.gained(said, ORIGIN) == 4
+
+
+def test_one_broken_website_does_not_stop_the_others(monkeypatch):
+    def broken(origin):
+        raise OSError("closed")
+    monkeypatch.setattr(national, "SOURCES", {"A": broken, "B": lambda o: {("ILI", "FR"): pd.Series([1., 2.], pd.to_datetime(["2026-12-27", "2027-01-03"]))}})
+    found, failed = COLLECT(ORIGIN)
+    assert list(found["ILI", "FR"]) == [1.] and len(failed) == 1 and "A could not be read" in failed[0]   # a week after the deadline day is not used
+
+
+def test_readers(monkeypatch):
+    pdf = ("V 52. týdnu dosáhla nemocnost (ARI) úrovně 1 127 na 100 000 obyvatel\nILI\nRelativní nemocnost na 100000 obyvatel - Morbidity\nZměna - Change [%]\n"
+           "283 -5,35 134 -22,99\n68 -37,04 56 -30 31 -3,13 86 -22,52\nWeekly")
+    assert national.czechia_file(pdf) == (1127, 86) and national.czechia_file("nothing") == (None, None)
+    monkeypatch.setattr(national, "page", lambda url: "<p>до 27-12-2026</p><tr><td>Общо за страната</td><td>3 349</td><td>95.82</td></tr>" if url.endswith("=1")
+                        else "<p>до 20-12-2026</p><tr><td>Общо за страната</td><td>131.49</td></tr>")
+    assert list(national.bulgaria(ORIGIN)["ARI", "BG"].round(1)) == [1314.9, 958.2]
+
+
+def test_a_saved_forecast_is_replaced_only_in_the_evening_and_for_newer_national_numbers(folder, tmp_path, monkeypatch):
+    at, name = lambda *x: datetime(*x, tzinfo=CENTRAL), "2026-12-30-kawrydav-blend"
+    t = data.known(ORIGIN, "ILI", folder)
+    found = {("ILI", "FR"): pd.concat([t["FR"].iloc[-6:], t["FR"].iloc[-1:].set_axis([pd.Timestamp("2026-12-27")])])}
+    path, made = tmp_path / f"{name}.csv", []
+    path.write_text("old")
+    monkeypatch.setattr(national, "collect", lambda o: (found, []))
+    monkeypatch.setattr(weekly, "build", lambda *a: made.append(a) or build(*a))
+    weekly.run(CONFIG, at(2026, 12, 30, 11), tmp_path, data=folder)
+    assert path.read_text() == "old"
+    (tmp_path / "records").mkdir()
+    record = tmp_path / "records" / f"{name}.json"
+    record.write_text(json.dumps({"printed": ["ILI FR: national number used for the week ending 2026-12-27"]}))
+    weekly.run(CONFIG, at(2026, 12, 30, 20), tmp_path, data=folder)
+    assert path.read_text() == "old" and not made
+    record.write_text(json.dumps({"printed": ["ILI FR: national number used for the week ending 2026-12-20"]}))
+    weekly.run(CONFIG, at(2026, 12, 30, 20), tmp_path, data=folder)
+    assert len(made) == 1 and path.read_text() != "old"

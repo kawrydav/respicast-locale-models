@@ -2,9 +2,11 @@ name: Weekly forecast
 
 on:
   schedule:   # UTC. The hub's data arrives Friday to Monday; rounds close on Wednesday at 23:59 Central European time.
-              # Hourly tries from Tuesday afternoon. GitHub often starts late or skips runs; once a forecast is saved, later tries do nothing.
+              # Hourly tries from Tuesday afternoon. GitHub often starts late or skips runs; once a forecast is saved, later tries only
+              # replace it on Wednesday evening, if national institutes have published more numbers.
     - cron: "23 14-23 * * 2"
     - cron: "23 0-21 * * 3"
+    - cron: "53 17-20 * * 3"   # Wednesday evening: France's new numbers
   workflow_dispatch:   # the "Run workflow" button
   push:                # every code change: tests and a practice run, nothing is saved
     branches: [main]

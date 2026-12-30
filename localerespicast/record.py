@@ -19,7 +19,7 @@ from importlib import metadata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ("numpy", "pandas", "pyarrow", "scipy", "lightgbm", "torch")
+PACKAGES = ("numpy", "pandas", "pyarrow", "scipy", "lightgbm", "torch", "pypdf")
 MANY = 30   # a folder with more input files than this gets one fingerprint for all of them
 
 

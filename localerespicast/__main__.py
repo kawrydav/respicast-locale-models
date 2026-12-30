@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import data, hub_pr, record, weekly
-from .submission import CENTRAL, ROOT, build, current_round, file_name, load_config
+from . import data, hub_pr, national, record, weekly
+from .submission import CENTRAL, ROOT, build, current_round, due, file_name, load_config
 
 
 def main():
@@ -46,7 +46,9 @@ def main():
         path = ROOT / "forecasts" / file_name(config, origin)
         path.parent.mkdir(exist_ok=True)
         with record.keep(path.parent, path.parent / "records", data.DATA, config):
-            table, _ = build(config, origin)
+            found, failed = national.collect(origin) if now < due(origin) else ({}, ["The round is over: national numbers are left out, as they were not all known then"])
+            print(*failed, sep="\n", end="\n" if failed else "")
+            table, _ = build(config, origin, found=found)
             table.to_csv(path, index=False, lineterminator="\n")
         print("wrote", path)
 

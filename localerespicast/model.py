@@ -37,7 +37,11 @@ def clues(L: pd.DataFrame) -> dict[str, tuple[pd.DatetimeIndex, np.ndarray, np.n
     now against the country's own average and its past year, and the time of year (4)."""
     y = np.asarray(L.index.day_of_year) * 2 * np.pi / 365.25
     season = np.stack([f(k * y) for k in (1, 2) for f in (np.sin, np.cos)], 1)
-    everyone = lags(L.diff().mean(axis=1).fillna(0).cumsum().to_numpy())
+    growth = L.diff()
+    mean = growth.mean(axis=1).fillna(0)
+    if len(L) > 1 and growth.iloc[-1].notna().sum() < min(5, L.shape[1]):   # a newest week with only a few countries does not stand for all of Europe
+        mean.iloc[-1] = mean.iloc[-2]
+    everyone = lags(mean.cumsum().to_numpy())
     out = {}
     for c in L:
         a = L[c].to_numpy(float)

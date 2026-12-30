@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
+from . import national
 from .data import DATA, KINDS, known, target_weeks
 from .holiday import closed, learn
 from .model import LEVELS, STEPS, clues, lessons, regression, rescale, trees
@@ -44,11 +45,13 @@ def file_name(config: dict, origin) -> str:
     return f"{pd.Timestamp(origin).date()}-{model_id(config)}.csv"
 
 
-def build(config: dict, origin, folder: Path = DATA) -> tuple[pd.DataFrame, list[str]]:
-    """(the submission table, things worth a look)"""
-    weeks, E, need, start, notes = target_weeks(origin, folder), {}, {}, {}, []
+def build(config: dict, origin, folder: Path = DATA, found: dict | None = None) -> tuple[pd.DataFrame, list[str]]:
+    """(the submission table, things worth a look). found: numbers straight from national institutes (national.py)"""
+    weeks, E, need, start, out, notes = target_weeks(origin, folder), {}, {}, {}, {}, []
     for kind in KINDS:
-        t = known(origin, kind, folder)
+        t, new, lines = national.add(known(origin, kind, folder), kind, found or {})
+        print(*lines, sep="\n", end="\n" if lines else "")
+        out |= {(kind, c): v for c, v in new.items()}
         per_day, unsure = learn(t)
         L, q = rescale(t / np.exp(np.outer(closed(t.index), per_day.to_numpy())))
         table = clues(L)
@@ -72,10 +75,14 @@ def build(config: dict, origin, folder: Path = DATA) -> tuple[pd.DataFrame, list
         newest, a, q, per_day, unsure = start[kind, c]
         for h, week in weeks.items():
             step, n = (week - newest).days // 7, closed([week])[0]
-            if not 1 <= step <= STEPS:
+            if step == 0 and (kind, c) in out:   # already published: the number itself, with room for later corrections
+                number, mean, spread = out[kind, c]
+                parts = [np.log1p(number * np.exp(mean + z * spread))]
+            elif 1 <= step <= STEPS:
+                parts = []
+            else:
                 continue
-            parts = []
-            for m in said:
+            for m in said if step else []:
                 x = np.sort(m[kind, c][step - 1])
                 if n:   # the fall differs from year to year, which widens the range
                     x = x[11] + np.sign(x - x[11]) * np.sqrt((x - x[11]) ** 2 + (z * unsure) ** 2)
