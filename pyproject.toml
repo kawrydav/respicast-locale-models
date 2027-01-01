@@ -7,7 +7,7 @@ name = "localerespicast"
 version = "0.1.0"
 description = "Weekly forecasts of ILI and ARI for European countries"
 requires-python = ">=3.11"
-license = "GPL-3.0-or-later"
+license = "MIT"
 license-files = ["LICENSE"]
 dependencies = ["numpy>=1.26", "pandas>=2.1", "lightgbm>=4.3", "scipy>=1.11", "tzdata", "pypdf>=5"]
 
