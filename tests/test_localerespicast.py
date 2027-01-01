@@ -115,14 +115,22 @@ def test_rounds_end_wednesday_midnight_in_central_europe():
     assert at(2026, 12, 30, 23, 58) == date(2026, 12, 30) and at(2026, 12, 30, 23, 59) == date(2027, 1, 6) and at(2027, 1, 1, 9) == date(2027, 1, 6)
 
 
-def test_weekly_waits_saves_once_and_raises_the_alarm(folder, tmp_path):
+def set_clock(monkeypatch, now):
+    """`run` also looks at the real clock after forecasting; without this, the tests fail once the round they use is over."""
+    monkeypatch.setattr(weekly, "datetime", type("Clock", (datetime,), {"now": classmethod(lambda cls, tz=None: now)}))
+
+
+def test_weekly_waits_saves_once_and_raises_the_alarm(folder, tmp_path, monkeypatch):
     at = lambda *x: datetime(*x, tzinfo=CENTRAL)
+    set_clock(monkeypatch, at(2026, 12, 29, 15))
     assert weekly.run(CONFIG, at(2027, 1, 5, 15), tmp_path, data=folder) == 0 and not list(tmp_path.iterdir())   # the next round is not open
     assert weekly.run(CONFIG, at(2027, 1, 6, 13), tmp_path, data=folder) == 1
     weekly.run(CONFIG, at(2026, 12, 29, 15), tmp_path, data=folder)
     saved = tmp_path / "2026-12-30-kawrydav-blend.csv"
     before = saved.read_bytes()
     assert weekly.run(CONFIG, at(2026, 12, 30, 15), tmp_path, data=folder) == 0 and saved.read_bytes() == before and b"\r" not in before
+    set_clock(monkeypatch, at(2026, 12, 31, 1))   # the deadline passes while the forecast is being made
+    assert weekly.run(CONFIG, at(2026, 12, 29, 15), tmp_path / "late", data=folder) == 1 and not (tmp_path / "late").exists()
 
 
 def test_old_numbers_do_not_make_a_forecast(folder, tmp_path, monkeypatch):
@@ -222,6 +230,7 @@ def test_readers(monkeypatch):
 
 def test_a_saved_forecast_is_replaced_only_in_the_evening_and_for_newer_national_numbers(folder, tmp_path, monkeypatch):
     at, name = lambda *x: datetime(*x, tzinfo=CENTRAL), "2026-12-30-kawrydav-blend"
+    set_clock(monkeypatch, at(2026, 12, 30, 21))
     t = data.known(ORIGIN, "ILI", folder)
     found = {("ILI", "FR"): pd.concat([t["FR"].iloc[-6:], t["FR"].iloc[-1:].set_axis([pd.Timestamp("2026-12-27")])])}
     path, made = tmp_path / f"{name}.csv", []
