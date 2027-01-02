@@ -61,7 +61,7 @@ range held the outcome 77-78% of the time). Known weak spot: ARI forecasts made 
 `covid.py` uses the same common scale and the same three models, learned from all countries' admissions together. What is different:
 
 - **Later changes matter more.** Poland's first numbers are often only a third of the final ones. Each country's usual change is learned from the hub's dated copies.
-  A number is compared with what it was when its week was nine weeks old, so that a one-time recount of old weeks is not taken for a habit.
+  A number is compared with what it was when its week was nine weeks old, so that a one-time cut of old numbers (Ireland, November 2025) is not taken for a habit.
 - **Wider ranges** for countries whose later changes vary a lot.
 - **Lab tests:** the trees and the network also see how the share of positive tests changed over the past seven weeks.
 - **No time of year**, as COVID also comes in summer, and no holiday step.

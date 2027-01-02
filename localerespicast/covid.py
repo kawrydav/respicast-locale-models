@@ -82,8 +82,8 @@ def copies(origin, folder: Path = FOLDER) -> dict[pd.Timestamp, pd.DataFrame]:
 def later_changes(seen: dict[pd.Timestamp, pd.DataFrame]) -> pd.DataFrame:
     """For the newest copy: the change of the log number still to be expected ("z") and how much that varied ("s"), by country and week.
 
-    As in revisions.py, with one difference: a number is compared with what it was when its week was AGES weeks old, not with today's. Ireland once
-    recounted its whole past; compared with today's numbers, that looked like a habit of publishing three times too many."""
+    As in revisions.py, with one difference: a number is compared with what it was when its week was AGES weeks old, not with today's. Ireland once had
+    nearly a year of old numbers removed or cut; compared with today's numbers, that looked like a habit of publishing three times too many."""
     rows, first = [], {}
     for day, t in seen.items():
         for c in t:
