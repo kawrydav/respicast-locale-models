@@ -63,6 +63,9 @@ range held the outcome 77-78% of the time). Known weak spot: ARI forecasts made 
 - **Later changes matter more.** Poland's first numbers are often only a third of the final ones. Each country's usual change is learned from the hub's dated copies.
   A number is compared with what it was when its week was nine weeks old, so that a one-time cut of old numbers (Ireland, November 2025) is not taken for a habit.
 - **Wider ranges** for countries whose later changes vary a lot.
+- **Missing reports:** if a number falls to a quarter or less of the last good one, although the share of positive tests doesn't fall like that, most reports are
+  probably still missing. It is then replaced by the number halfway between the last good one and the one the tests suggest, with a much wider range. Poland published 2, 5
+  and 7 for December 2026 after 57 in the last week of November. In the past data, the check replaces 50 of 1,113 numbers, 11 of them wrongly (all with 6 admissions or fewer).
 - **Lab tests:** the trees and the network also see how the share of positive tests changed over the past seven weeks.
 - **No time of year**, as COVID also comes in summer, and no holiday step.
 
@@ -76,7 +79,7 @@ Error relative to the hub's baseline in the backtest, lower is better; the hub's
 | past year | **0.76** (0.89) | **0.69** (0.77) |
 | since October 2026 | **0.70** (0.89) | **0.51** (0.74) |
 
-The step for later changes was improved after looking at these rounds once, so live results will probably be worse. Weak spot: Lithuania, where the forecasts
+The step for later changes was improved after looking at these rounds once, so live results will probably be worse. The check for missing reports was added later and is not in the table: in 32 past rounds it lowered the error by 1%, and by 13% on the log scale. Weak spot: Lithuania, where the forecasts
 were slightly worse than the baseline.
 
 ## Use

@@ -83,6 +83,28 @@ def test_without_lab_tests_the_forecast_goes_on(folder, tmp_path):
     assert len(t) == 368 and notes == ["made without lab tests"]
 
 
+def test_numbers_with_most_reports_missing_are_replaced():
+    weeks = pd.date_range("2026-10-04", periods=12, freq="7D")
+    steady, tests = pd.Series([40., 44, 50, 48, 55, 57, 60, 63, 63, 2, 5, 21], weeks), pd.Series(20., weeks)
+    rising = tests.where(tests.index < weeks[9], 30.)
+    instead = covid.missing_reports(steady, rising)
+    assert list(instead) == list(weeks[9:]) and all(63 < x < 100 for x in instead.values())      # 21 is above a quarter, but not yet back to half
+    assert covid.missing_reports(steady, tests.where(tests.index < weeks[8], 1.)) == {}   # the tests fell too: a real fall
+    assert covid.missing_reports(steady, None) == {} and covid.missing_reports(steady / 10, rising) == {}                         # no tests; tiny numbers
+    assert covid.missing_reports(steady.where(steady.index < weeks[9], 40.), rising) == {}
+
+
+def test_missing_reports_change_the_forecast_but_not_the_usual_growth(folder, tmp_path):
+    seen = {d: t.copy() for d, t in covid.copies(ORIGIN, folder).items()}
+    labs = pd.DataFrame({c: 10. for c in seen[max(seen)]}, WEEKS)
+    for k, day in enumerate(list(seen)[-3:]):   # Greece's last weeks are published as 1
+        seen[day].loc[seen[day].index[-1 - k:], "GR"] = 1
+    got, newest = covid.later_changes(seen, labs), seen[max(seen)]
+    assert got.loc["GR", "instead"].notna().sum() == 3 and got.loc["IE", "instead"].isna().all() and (got.loc["GR", "s"].iloc[-3:] == covid.GAP_SPREAD).all()
+    before = newest["GR"].iloc[-4]
+    assert np.allclose(covid.correct(newest, got)["GR"].iloc[-3:], before, rtol=.35) and abs(got.loc["GR", "z"]).max() < .02
+
+
 def test_share_of_positive_tests():
     rows = [("2026-W51", "SARS-CoV-2", "Greece", "detections", 20), ("2026-W51", "SARS-CoV-2", "Greece", "tests", 100), ("2026-W51", "SARS-CoV-2", "Malta", "detections", 2),
             ("2026-W51", "SARS-CoV-2", "Malta", "tests", 5), ("2026-W52", "SARS-CoV-2", "Greece", "detections", 30), ("2026-W52", "SARS-CoV-2", "Greece", "tests", 100),
