@@ -1,4 +1,4 @@
-"""Send this week's forecast to the RespiCast hub (ILI and ARI) as a pull request, from our fork of the hub.
+"""Send this week's forecast to the RespiCast hub as a pull request, from our fork of the hub. ILI and ARI have one hub, COVID admissions another.
 
 Safe to run many times: it changes nothing when the pull request already holds the same files.
 Needs a GitHub token (classic, `public_repo`) in the RESPICAST_PR_TOKEN environment variable.
@@ -15,7 +15,6 @@ from pathlib import Path
 
 from .submission import ROOT, current_round, due, file_name, model_id
 
-UPSTREAM = "european-modelling-hubs/RespiCast-SyndromicIndicators"
 API = "https://api.github.com"
 SIGNATURE = ("\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
              "\n\nhttps://claude.ai/code/session_012mbBkoeqoMmgeFiU3pkRiv")
@@ -47,7 +46,7 @@ def file_on(gh: GitHub, repo: str, path: str, ref: str) -> tuple[bytes | None, s
     return base64.b64decode(got["content"]), got["sha"]
 
 
-def send(gh: GitHub, fork: str, branch: str, files: dict[str, bytes], title: str, body: str) -> str:
+def send(gh: GitHub, hub: str, fork: str, branch: str, files: dict[str, bytes], title: str, body: str) -> str:
     """Put `files` on `branch` of the fork and make sure a pull request to the hub exists. Returns what it did."""
     owner = fork.split("/")[0]
     status, _ = gh.call("POST", f"/repos/{fork}/merge-upstream", {"branch": "main"})   # keep the fork's main current
@@ -57,7 +56,7 @@ def send(gh: GitHub, fork: str, branch: str, files: dict[str, bytes], title: str
     if status == 404:
         _, main = gh.call("GET", f"/repos/{fork}/git/ref/heads/main")
         gh.call("POST", f"/repos/{fork}/git/refs", {"ref": f"refs/heads/{branch}", "sha": main["object"]["sha"]})
-    _, prs = gh.call("GET", f"/repos/{UPSTREAM}/pulls?head={owner}:{branch}&state=all")
+    _, prs = gh.call("GET", f"/repos/{hub}/pulls?head={owner}:{branch}&state=all")
     if prs and not any(p["state"] == "open" for p in prs):   # an earlier version was merged: an update must start from the hub's present files
         if all(file_on(gh, fork, path, branch)[0] == content for path, content in files.items()):
             return f"already sent: {prs[0]['html_url']}"
@@ -83,7 +82,7 @@ def send(gh: GitHub, fork: str, branch: str, files: dict[str, bytes], title: str
         return f"{'updated' if changed else 'unchanged'}: {url}"
     if prs and not changed:
         return f"already sent: {prs[0]['html_url']}"
-    status, pr = gh.call("POST", f"/repos/{UPSTREAM}/pulls", {"title": title, "head": f"{owner}:{branch}", "base": "main",
+    status, pr = gh.call("POST", f"/repos/{hub}/pulls", {"title": title, "head": f"{owner}:{branch}", "base": "main",
                                                              "body": body + SIGNATURE, "maintainer_can_modify": True})
     if status != 201:
         raise RuntimeError(f"could not open the pull request: {status} {pr}")
@@ -92,34 +91,34 @@ def send(gh: GitHub, fork: str, branch: str, files: dict[str, bytes], title: str
 
 def metadata(config: dict) -> tuple[str, bytes]:
     mid = model_id(config)
-    return f"model-metadata/{mid}.yml", (ROOT / "hub" / f"{mid}.yml").read_bytes()
+    return f"model-metadata/{mid}.yml", (ROOT / config["submission"]["metadata"]).read_bytes()
 
 
 def submit(config: dict, gh: GitHub, now: datetime, folder: Path = ROOT / "forecasts") -> int:
-    fork, mid, origin = config["submission"]["fork"], model_id(config), current_round(now)
+    hub, fork, mid, origin = config["submission"]["hub"], config["submission"]["fork"], model_id(config), current_round(now)
     path = folder / file_name(config, origin)
     if not path.exists():
         print(f"Nothing to send yet: {path.name} is not saved")
         return 0
     name = f"model-output/{mid}/{path.name}"
-    if file_on(gh, UPSTREAM, name, "main")[0] == path.read_bytes():
+    if file_on(gh, hub, name, "main")[0] == path.read_bytes():
         print(f"{path.name} is already in the hub")
         return 0
     files, (meta_path, meta) = {name: path.read_bytes()}, metadata(config)
-    if file_on(gh, UPSTREAM, meta_path, "main")[0] != meta:   # new or changed: send it along
+    if file_on(gh, hub, meta_path, "main")[0] != meta:   # new or changed: send it along
         files[meta_path] = meta
-    print("Forecast", send(gh, fork, f"{mid}-{origin}", files, f"{mid} {origin}", f"Forecast from {mid} for the round of {origin}."))
+    print("Forecast", send(gh, hub, fork, f"{mid}-{origin}", files, f"{mid} {origin}", f"Forecast from {mid} for the round of {origin}."))
     return 0
 
 
 def check_access(config: dict, gh: GitHub) -> int:
     """For practice runs: the token works and can write to the fork. Changes nothing."""
-    fork = config["submission"]["fork"]
+    hub, fork = config["submission"]["hub"], config["submission"]["fork"]
     status, repo = gh.call("GET", f"/repos/{fork}")
-    if status != 200 or not repo.get("permissions", {}).get("push") or (repo.get("parent") or {}).get("full_name") != UPSTREAM:
-        print(f"PROBLEM: the token cannot write to {fork}, or it is not a fork of {UPSTREAM}")
+    if status != 200 or not repo.get("permissions", {}).get("push") or (repo.get("parent") or {}).get("full_name") != hub:
+        print(f"PROBLEM: the token cannot write to {fork}, or it is not a fork of {hub}")
         return 1
-    print(f"The token can write to {fork}, a fork of {UPSTREAM}")
+    print(f"The token can write to {fork}, a fork of {hub}")
     return 0
 
 

@@ -16,6 +16,7 @@ from .data import DATA, KINDS, history, known, newest_copy, open_round
 from .submission import CENTRAL, ROOT, build, check, current_round, due, file_name
 
 ALARM_HOUR = 12   # from noon in Central Europe on the deadline day, still having no data counts as a failure (GitHub then sends an email)
+LAST_CALL = 18    # from then on, on the deadline day, a forecast is made even without this week's numbers (the ECDC pauses around New Year)
 REFRESH_HOUR = 16   # from then on, on the deadline day, a saved forecast can be replaced by one with newer national numbers
 
 
@@ -54,6 +55,9 @@ def run(config: dict, now: datetime | None = None, folder: Path = ROOT / "foreca
         print(f"{path.name} is already saved")
         return 0
     reason = not_ready(origin, data)
+    if reason and "opened" not in reason and (practice or (now.date() == origin and now.hour >= LAST_CALL)):
+        print(f"CHECK: going ahead with older numbers: {reason}")
+        reason = None
     if reason:
         late = now.date() == origin and now.hour >= ALARM_HOUR
         print(f"{'STILL WAITING' if late else 'Waiting'}: {reason}")

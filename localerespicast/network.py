@@ -17,7 +17,7 @@ PASSES = ((14, .004), (6, .001))   # all countries together: passes over the dat
 OWN = (6, .0005)                   # then each country alone
 
 
-def network(E: dict, need: dict, starts: int = 8) -> dict:
+def network(E: dict, need: dict, starts: int = 8, kinds=KINDS) -> dict:
     import torch
     nn = torch.nn
     torch.set_num_threads(1)   # small steps: more threads do not help, and the result stays the same everywhere
@@ -27,7 +27,7 @@ def network(E: dict, need: dict, starts: int = 8) -> dict:
     levels = T(LEVELS)
 
     def inputs(X, kind):   # the clues, and which illness it is (the third place is unused; it was there in the backtest)
-        return T(np.c_[np.clip(np.nan_to_num((X - middle) / spread), -5, 5), np.eye(3)[[KINDS.index(k) for k in kind]]])
+        return T(np.c_[np.clip(np.nan_to_num((X - middle) / spread), -5, 5), np.eye(3)[[kinds.index(k) for k in kind]]])
 
     def new(seed):
         torch.manual_seed(seed)

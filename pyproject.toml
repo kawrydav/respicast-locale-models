@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "localerespicast"
 version = "0.1.0"
-description = "Weekly forecasts of ILI and ARI for European countries"
+description = "Weekly forecasts of ILI, ARI and COVID admissions for European countries"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]

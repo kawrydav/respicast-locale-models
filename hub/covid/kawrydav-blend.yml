@@ -1,0 +1,13 @@
+team_name: David Kawrykow
+model_name: Blend
+team_abbr: kawrydav
+model_abbr: blend
+model_contributors:
+  - name: David Kawrykow
+    affiliation: Independent
+    email: kawrydav@gmail.com
+team_model_designation: primary
+methods: Equal blend of a small neural network, boosted trees and a regression, all trained on all countries' admissions together on a common scale.
+data_inputs: COVID hospital admissions from ECDC ERVISS, as provided in this hub's target-data (including the dated snapshots), and the share of positive SARS-CoV-2 tests by country from ERVISS (non-sentinel).
+methods_long: "First, each country's usual later changes to its newest numbers are learned from the hub's dated snapshots and corrected for, by the age of a number and whether it was already changed. The numbers are then put on a common scale (100 = the country's own 95th percentile so far). Three models predict the growth from the latest week, as quantiles - a small neural network (average of 8 random starts, trained on all countries, then tuned to each country), gradient boosted trees, and a ridge regression with weights shared between countries and adjusted to each. The first two also see how the share of positive tests changed over the past seven weeks. The ranges are widened by how much a country's later changes varied, and the three models are averaged with equal weights on the log scale. No pretrained models."
+license: CC-BY-4.0

@@ -1,7 +1,14 @@
 [submission]
 team = "kawrydav"          # the names used in the hub: model-output/kawrydav-blend
 model = "blend"
-fork = "kawrydav/RespiCast-SyndromicIndicators"   # pull requests to the hub come from this fork; hub/<team>-<model>.yml is the metadata
+hub = "european-modelling-hubs/RespiCast-SyndromicIndicators"   # ILI and ARI
+fork = "kawrydav/RespiCast-SyndromicIndicators"   # pull requests to the hub come from this fork
+metadata = "hub/kawrydav-blend.yml"
+
+[covid]                    # COVID hospital admissions (covid.py) have a hub of their own
+hub = "european-modelling-hubs/RespiCast-Covid19"
+fork = "kawrydav/RespiCast-Covid19"
+metadata = "hub/covid/kawrydav-blend.yml"
 
 # --- Neural network (network.py), one third of the forecast ---
 [network]

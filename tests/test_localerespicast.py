@@ -138,6 +138,15 @@ def test_old_numbers_do_not_make_a_forecast(folder, tmp_path, monkeypatch):
     assert "not out yet" in weekly.not_ready(ORIGIN, folder)
 
 
+def test_on_the_last_evening_older_numbers_are_enough(folder, tmp_path, monkeypatch):
+    at = lambda *x: datetime(*x, tzinfo=CENTRAL)
+    set_clock(monkeypatch, at(2026, 12, 30, 18))
+    monkeypatch.setattr(weekly, "newest_copy", lambda *a: pd.Timestamp("2026-12-18"))
+    assert weekly.run(CONFIG, at(2026, 12, 30, 17), tmp_path, data=folder) == 1 and not list(tmp_path.glob("*.csv"))
+    weekly.run(CONFIG, at(2026, 12, 30, 18), tmp_path, data=folder)
+    assert (tmp_path / "2026-12-30-kawrydav-blend.csv").exists()
+
+
 def test_update_takes_the_first_and_the_newest_copy_before_the_deadline(tmp_path, monkeypatch):
     names = [f"{d}-{k}_incidence.csv" for d in ("2024-10-11", "2025-01-03", "2026-12-25", "2026-12-30") for k in data.KINDS] + ["Readme.md"]
     monkeypatch.setattr(data, "fetch", lambda url: json.dumps({"tree": [{"path": n} for n in names]}).encode() if url.startswith(data.API) else b"x")
@@ -173,7 +182,7 @@ def test_submit_sends_the_file_with_new_metadata_and_only_once(tmp_path, capsys)
     hub_pr.submit(CONFIG, gh, now, tmp_path)
     put = [p for m, p, _ in gh.calls if m == "PUT"]
     assert any(name in p for p in put) and any("model-metadata/kawrydav-blend.yml" in p for p in put)
-    gh = FakeGitHub({(hub_pr.UPSTREAM, f"model-output/kawrydav-blend/{name}"): b"x\n"})
+    gh = FakeGitHub({(CONFIG["submission"]["hub"], f"model-output/kawrydav-blend/{name}"): b"x\n"})
     hub_pr.submit(CONFIG, gh, now, tmp_path)
     assert all(m == "GET" for m, *_ in gh.calls) and "already in the hub" in capsys.readouterr().out
 

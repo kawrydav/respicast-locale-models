@@ -108,13 +108,13 @@ def widen(q: np.ndarray) -> np.ndarray:
     return out
 
 
-def trees(E: dict, need: dict) -> dict:
+def trees(E: dict, need: dict, kinds=KINDS) -> dict:
     """LightGBM quantile trees on all countries together, with the kind of illness and the number of weeks ahead as further clues."""
     def long(X, y, kind):
         r, s = np.nonzero(np.isfinite(y))
-        return np.c_[X[r], np.full(len(r), KINDS.index(kind)), s + 1], y[r, s]
+        return np.c_[X[r], np.full(len(r), kinds.index(kind)), s + 1], y[r, s]
     X, y = join([long(*v, k[0]) for k, v in E.items()])
-    P = np.concatenate([np.c_[np.tile(np.r_[x, KINDS.index(k[0])], (STEPS, 1)), np.arange(1, STEPS + 1)] for k, x in need.items()])
+    P = np.concatenate([np.c_[np.tile(np.r_[x, kinds.index(k[0])], (STEPS, 1)), np.arange(1, STEPS + 1)] for k, x in need.items()])
     d = lgb.Dataset(X, y, params=dict(verbose=-1, max_bin=63))
     p = dict(objective="quantile", num_leaves=15, learning_rate=.05, min_data_in_leaf=100, feature_fraction=.7, bagging_fraction=.7, bagging_freq=1,
              lambda_l2=1, num_threads=1, verbose=-1, max_bin=63, seed=0, feature_pre_filter=False)
